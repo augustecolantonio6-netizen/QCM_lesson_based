@@ -3,20 +3,19 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Dia Lesson Study</title>
-  <link rel="stylesheet" href="styles.css">
+  <title>Lesson Quick Lookup</title>
+  <link rel="stylesheet" href="popup.css">
 </head>
-<body class="popup-page">
-  <main class="popup-card">
-    <div class="brand-mark">DS</div>
-    <div>
-      <h1>Lesson Study</h1>
-      <p class="muted">Practice from your own lesson PDFs.</p>
-    </div>
-    <button id="open-study" class="primary-button">Open study space</button>
-    <a class="subtle-link" href="options.html" target="_blank">Lessons & API settings</a>
-    <p class="privacy-note">Your lessons and keys stay in this browser profile. Requests are sent to Google Gemini only when you start a practice session.</p>
+<body>
+  <main class="panel">
+    <header><span class="dot"></span><strong>Lesson lookup</strong><span id="lesson-count" class="muted">Loading…</span></header>
+    <label for="question">Ask something from your lesson</label>
+    <textarea id="question" rows="4" placeholder="Type or paste a study question…"></textarea>
+    <button id="ask">Search both Gemini models</button>
+    <p id="status" role="status" aria-live="polite"></p>
+    <section id="answers" aria-live="polite"></section>
+    <footer>Answers are based on your selected lesson PDFs.</footer>
   </main>
-  <script src="popup.js"></script>
+  <script type="module" src="popup.js"></script>
 </body>
 </html>
