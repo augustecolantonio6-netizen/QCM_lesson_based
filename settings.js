@@ -2,6 +2,7 @@ import { importBundledLessons, listLessons, getLesson, saveLesson, deleteLesson 
 
 const key1 = document.getElementById("api-key-1");
 const key2 = document.getElementById("api-key-2");
+const key3 = document.getElementById("api-key-3");
 const settingsStatus = document.getElementById("settings-status");
 const contextStatus = document.getElementById("extension-context");
 const saveButton = document.getElementById("save-settings");
@@ -21,6 +22,7 @@ let saveQueue = Promise.resolve();
 function disableSettings(disabled) {
   key1.disabled = disabled;
   key2.disabled = disabled;
+  key3.disabled = disabled;
   saveButton.disabled = disabled;
   pdfInput.disabled = disabled;
 }
@@ -38,13 +40,15 @@ async function persistKeys() {
 
   const value = {
     geminiApiKey1: key1.value.trim(),
-    geminiApiKey2: key2.value.trim()
+    geminiApiKey2: key2.value.trim(),
+    geminiApiKey3: key3.value.trim()
   };
 
   await chrome.storage.local.set(value);
-  const verify = await chrome.storage.local.get(["geminiApiKey1", "geminiApiKey2"]);
+  const verify = await chrome.storage.local.get(["geminiApiKey1", "geminiApiKey2", "geminiApiKey3"]);
   if (verify.geminiApiKey1 !== value.geminiApiKey1 ||
-      verify.geminiApiKey2 !== value.geminiApiKey2) {
+      verify.geminiApiKey2 !== value.geminiApiKey2 ||
+      verify.geminiApiKey3 !== value.geminiApiKey3) {
     throw new Error("Dia did not confirm that the API keys were saved.");
   }
   settingsStatus.textContent = "Settings saved and verified.";
@@ -65,9 +69,10 @@ async function saveKeysNow() {
 
 async function loadSettings() {
   requireExtensionPage();
-  const values = await chrome.storage.local.get(["geminiApiKey1", "geminiApiKey2"]);
+  const values = await chrome.storage.local.get(["geminiApiKey1", "geminiApiKey2", "geminiApiKey3"]);
   key1.value = values.geminiApiKey1 || "";
   key2.value = values.geminiApiKey2 || "";
+  key3.value = values.geminiApiKey3 || "";
   settingsStatus.textContent = "Saved settings loaded.";
 }
 
@@ -145,10 +150,13 @@ saveButton.addEventListener("click", async () => {
 
 key1.addEventListener("input", saveKeys);
 key2.addEventListener("input", saveKeys);
+key3.addEventListener("input", saveKeys);
 key1.addEventListener("change", saveKeysNow);
 key2.addEventListener("change", saveKeysNow);
+key3.addEventListener("change", saveKeysNow);
 key1.addEventListener("blur", saveKeysNow);
 key2.addEventListener("blur", saveKeysNow);
+key3.addEventListener("blur", saveKeysNow);
 
 pdfInput.addEventListener("change", async (event) => {
   const files = [...event.target.files];
