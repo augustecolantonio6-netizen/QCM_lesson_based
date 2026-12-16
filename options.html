@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lesson & API settings</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <main class="page-shell narrow">
+    <header class="page-header">
+      <span class="eyebrow">DIA LESSON STUDY</span>
+      <h1>Settings and lesson library</h1>
+      <p class="muted">Manage the PDF material used to generate practice exercises.</p>
+    </header>
+
+    <section class="panel">
+      <h2>Gemini API keys</h2>
+      <p class="muted">Both keys are stored in chrome.storage.local in this browser profile. They are not encrypted by this extension; do not share your browser profile or extension data.</p>
+      <label for="api-key-1">API key 1</label>
+      <input id="api-key-1" type="password" autocomplete="off" placeholder="AIza…">
+      <label for="api-key-2">API key 2</label>
+      <input id="api-key-2" type="password" autocomplete="off" placeholder="AIza…">
+      <label for="model-name">Gemini model</label>
+      <input id="model-name" type="text" value="gemini-3.5-flash-lite" readonly>
+      <button id="save-settings" class="primary-button">Save settings</button>
+      <p id="settings-status" class="status" role="status"></p>
+    </section>
+
+    <section class="panel">
+      <h2>Import lesson PDFs</h2>
+      <p class="muted">PDFs are stored locally in IndexedDB. Select one or more files from your computer.</p>
+      <input id="pdf-files" type="file" accept="application/pdf,.pdf" multiple>
+      <p id="upload-status" class="status" role="status"></p>
+    </section>
+
+    <section class="panel">
+      <h2>Available lessons</h2>
+      <p class="muted">Packaged PDFs listed in base_files/index.json are imported automatically. Uploaded PDFs appear here too.</p>
+      <div id="lesson-list" class="lesson-list"></div>
+    </section>
+    <footer class="footer-note">Study-only mode. This extension does not inspect active tabs, read assessment pages, fill website fields, or submit answers.</footer>
+  </main>
+  <script type="module" src="options.js"></script>
+</body>
+</html>
