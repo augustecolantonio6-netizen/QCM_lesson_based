@@ -1,10 +1,11 @@
 {
   "manifest_version": 3,
   "name": "Dia Lesson Study",
-  "version": "0.4.3",
-  "description": "A compact, local-first lesson lookup companion for Dia.",
+  "version": "0.4.4",
+  "description": "A compact, local-first study helper that analyzes a captured screen against saved lesson PDFs.",
   "permissions": [
-    "storage"
+    "storage",
+    "activeTab"
   ],
   "host_permissions": [
     "https://generativelanguage.googleapis.com/*"
