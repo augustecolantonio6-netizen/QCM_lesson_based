@@ -2,25 +2,26 @@
 
 A compact, local-first Manifest V3 extension for Dia.
 
-## Current interface
+## Interface
 
-- Clicking the pinned toolbar icon opens only `popup.html`; it does not create a tab or window.
-- The popup lets you select local lesson PDFs and enter a concept or question for study.
-- Two independent Gemini requests return source-grounded explanations and exact definitions where available.
-- The separate settings page is `settings.html`; it is not linked from the popup.
-- No Pronote-specific selectors or page integration are used.
+- Clicking the pinned toolbar icon opens a small, plain white popup.
+- The popup has no cards, decorative header, or heavy borders.
+- Select local lesson PDFs, type a question or concept, and press Enter or the arrow.
+- Two independent Gemini requests return source-grounded explanations.
+- Exact definitions and supporting extracts have a Copy control.
+- Settings live in the separate local extension page `settings.html`, registered as the extension Options page.
 
-## Local material
+## Local course material
 
-- Import PDFs in `settings.html` through the extension's Options page.
-- Or add PDFs to `base_files/` and list filenames in `base_files/index.json`.
+- Import PDFs in Settings.
+- Or add PDFs to `base_files/` and list their filenames in `base_files/index.json`.
 - PDFs are stored in the browser's local IndexedDB database.
 - Gemini API keys are stored in `chrome.storage.local`.
 
-## Important boundaries
+## Boundaries
 
-This is a manual study lookup tool. It does not capture the active tab, inspect webpage contents, choose multiple-choice answer letters, fill site fields, or submit forms. Its toolbar popup is anchored by the browser next to the pinned icon; it cannot be positioned freely over the webpage.
+This is a manual study lookup tool. It does not capture screenshots, inspect active webpage contents, choose answer letters for live assessments, fill website fields, or submit forms. The toolbar popup is positioned by Dia beside the pinned extension icon; browser action popups cannot be freely positioned over the webpage.
 
-The settings page is packaged locally, but must be opened in the extension context (Dia → Extensions → this extension → Options). Opening it as a plain `file://` page cannot access `chrome.storage`.
+The settings page must be opened through Dia's extension Options page so it can access extension storage. Opening it as a plain `file://` page does not grant access to `chrome.storage`.
 
 Do not commit private lesson PDFs or API keys to this public repository.
