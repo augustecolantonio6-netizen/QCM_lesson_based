@@ -9,10 +9,10 @@
 <body>
   <main class="popup">
     <div class="ask-row">
-      <textarea id="question" rows="1" maxlength="1500" placeholder="…" aria-label="Question" autofocus></textarea>
-      <button id="ask" type="button" aria-label="Send question" title="Send">↵</button>
+      <textarea id="question" rows="1" maxlength="1500" aria-label="Question" autofocus></textarea>
+      <button id="ask" type="button" aria-label="Send">↵</button>
     </div>
-    <p id="status" role="status"></p>
+    <p id="status" role="status" aria-live="polite"></p>
     <section id="results" aria-live="polite"></section>
   </main>
   <script type="module" src="popup.js"></script>
