@@ -1,15 +1,14 @@
 {
   "manifest_version": 3,
-  "name": "Dia Lesson Study",
-  "version": "0.1.0",
-  "description": "A local-first study companion for practicing from lesson PDFs.",
+  "name": "Lesson Quick Lookup",
+  "version": "0.2.0",
+  "description": "A compact lesson-PDF lookup popup for Dia.",
   "permissions": ["storage"],
   "host_permissions": ["https://generativelanguage.googleapis.com/*"],
   "action": {
-    "default_title": "Dia Lesson Study",
+    "default_title": "Lesson Quick Lookup",
     "default_popup": "popup.html"
   },
-  "options_page": "options.html",
   "content_security_policy": {
     "extension_pages": "script-src 'self'; object-src 'self'"
   }
