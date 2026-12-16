@@ -1,4 +1,4 @@
-import { importBundledLessons, listLessons, saveLesson, deleteLesson } from "./lib/db.js";
+import { importBundledLessons, listLessons, getLesson, saveLesson, deleteLesson } from "./lib/db.js";
 
 const key1 = document.getElementById("api-key-1");
 const key2 = document.getElementById("api-key-2");
@@ -6,10 +6,46 @@ const settingsStatus = document.getElementById("settings-status");
 const uploadStatus = document.getElementById("upload-status");
 const lessonList = document.getElementById("lesson-list");
 
+let saveTimer = null;
+let saveQueue = Promise.resolve();
+
 async function loadSettings() {
+  if (!globalThis.chrome?.storage?.local) {
+    settingsStatus.textContent = "Open this page from the extension Options menu, not as file://.";
+    return;
+  }
   const values = await chrome.storage.local.get(["geminiApiKey1", "geminiApiKey2"]);
   key1.value = values.geminiApiKey1 || "";
   key2.value = values.geminiApiKey2 || "";
+  settingsStatus.textContent = "Saved settings loaded.";
+}
+
+function saveKeys() {
+  clearTimeout(saveTimer);
+  settingsStatus.textContent = "Saving…";
+  saveTimer = setTimeout(() => {
+    saveQueue = saveQueue.then(async () => {
+      const value = {
+        geminiApiKey1: key1.value.trim(),
+        geminiApiKey2: key2.value.trim()
+      };
+      await chrome.storage.local.set(value);
+      const verify = await chrome.storage.local.get(["geminiApiKey1", "geminiApiKey2"]);
+      if (verify.geminiApiKey1 !== value.geminiApiKey1 ||
+          verify.geminiApiKey2 !== value.geminiApiKey2) {
+        throw new Error("The browser did not confirm the saved keys.");
+      }
+      settingsStatus.textContent = "Saved automatically.";
+    }).catch((error) => {
+      settingsStatus.textContent = "Could not save keys: " + (error.message || "storage error");
+    });
+  }, 300);
+}
+
+function formatBytes(bytes) {
+  return bytes < 1024 * 1024
+    ? Math.round(bytes / 1024) + " KB"
+    : (bytes / 1024 / 1024).toFixed(1) + " MB";
 }
 
 async function renderLessons() {
@@ -19,7 +55,7 @@ async function renderLessons() {
   if (!lessons.length) {
     const empty = document.createElement("p");
     empty.className = "empty-state";
-    empty.textContent = "No PDFs yet. Import a PDF above or add one to base_files/.";
+    empty.textContent = "No PDFs saved yet.";
     lessonList.appendChild(empty);
     return;
   }
@@ -33,7 +69,7 @@ async function renderLessons() {
     title.textContent = lesson.name;
     const metadata = document.createElement("span");
     metadata.className = "muted small";
-    metadata.textContent = (lesson.source === "bundled" ? "Bundled in base_files" : "Imported locally") +
+    metadata.textContent = (lesson.source === "bundled" ? "Bundled" : "Saved locally") +
       " · " + formatBytes(lesson.size);
     info.append(title, metadata);
     row.appendChild(info);
@@ -48,55 +84,65 @@ async function renderLessons() {
         await renderLessons();
       });
       row.appendChild(remove);
-    } else {
-      const note = document.createElement("span");
-      note.className = "muted small";
-      note.textContent = "Manage in base_files/index.json";
-      row.appendChild(note);
     }
 
     lessonList.appendChild(row);
   }
 }
 
-function formatBytes(bytes) {
-  return bytes < 1024 * 1024
-    ? Math.round(bytes / 1024) + " KB"
-    : (bytes / 1024 / 1024).toFixed(1) + " MB";
-}
-
-document.getElementById("save-settings").addEventListener("click", async () => {
-  await chrome.storage.local.set({
-    geminiApiKey1: key1.value.trim(),
-    geminiApiKey2: key2.value.trim()
-  });
-  settingsStatus.textContent = "Both keys saved locally.";
-});
+key1.addEventListener("input", saveKeys);
+key2.addEventListener("input", saveKeys);
+key1.addEventListener("change", saveKeys);
+key2.addEventListener("change", saveKeys);
+key1.addEventListener("blur", saveKeys);
+key2.addEventListener("blur", saveKeys);
 
 document.getElementById("pdf-files").addEventListener("change", async (event) => {
   const files = [...event.target.files];
+  if (!files.length) return;
+
+  const persist = await navigator.storage?.persist?.().catch(() => false);
+  uploadStatus.textContent = "Saving PDF(s)…";
+
   try {
     let count = 0;
     for (const file of files) {
-      if (file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) continue;
+      if (file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) {
+        throw new Error(file.name + " is not a PDF.");
+      }
+
+      const id = crypto.randomUUID();
       await saveLesson({
-        id: crypto.randomUUID(),
+        id,
         name: file.name,
         blob: file,
         size: file.size,
         source: "upload"
       });
+
+      const saved = await getLesson(id);
+      if (!saved || saved.blob.size !== file.size || saved.name !== file.name) {
+        throw new Error("The browser did not confirm that " + file.name + " was saved.");
+      }
       count += 1;
+      uploadStatus.textContent = "Saved " + count + "/" + files.length + " PDF(s)…";
     }
-    uploadStatus.textContent = count ? count + " PDF(s) stored locally." : "No PDF was imported.";
+
+    uploadStatus.textContent = count + " PDF(s) saved locally and verified." +
+      (persist ? " Storage persistence granted." : "");
     await renderLessons();
   } catch (error) {
-    uploadStatus.textContent = error.message || "Could not import the PDF files.";
+    uploadStatus.textContent = "PDF save failed: " + (error.message || "unknown storage error");
+    await renderLessons();
   } finally {
     event.target.value = "";
   }
 });
 
-await loadSettings();
-await importBundledLessons();
-await renderLessons();
+try {
+  await loadSettings();
+  await importBundledLessons();
+  await renderLessons();
+} catch (error) {
+  settingsStatus.textContent = "Settings could not load: " + (error.message || "unknown error");
+}
