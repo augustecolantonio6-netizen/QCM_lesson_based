@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Dia Lesson Study",
-  "version": "0.4.8",
+  "version": "0.4.9",
   "description": "A compact, local-first study helper with reusable Gemini lesson context caching.",
   "permissions": [
     "storage",
