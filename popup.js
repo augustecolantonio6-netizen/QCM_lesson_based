@@ -24,74 +24,19 @@ function captureVisibleTab() {
   });
 }
 
-function parseNumberedLines(text) {
-  const clean = String(text || "")
-    .replace(/^\x60{3}[^\n]*\n?/i, "")
-    .replace(/\n?\x60{3}$/i, "")
-    .trim();
+function formatApiAnswers(apiNumber, answers) {
+  const groups = answers
+    .map((item) => item.options.join("/"))
+    .filter(Boolean);
 
-  const numbered = new Map();
-  const unnumbered = [];
-
-  for (const rawLine of clean.split(/\r?\n/)) {
-    const line = rawLine
-      .replace(/^\s*(?:[-*•]+\s*)?/, "")
-      .replace(/\*\*/g, "")
-      .trim();
-    if (!line) continue;
-
-    const match = line.match(/^(\d+)\s*[\].):-]\s*(.+)$/);
-    if (match) {
-      const value = match[2].trim();
-      if (value) numbered.set(Number(match[1]), value);
-    } else {
-      unnumbered.push(line);
-    }
-  }
-
-  if (numbered.size) {
-    for (const line of unnumbered) {
-      if (/^no readable practice questions detected/i.test(line)) {
-        numbered.set(0, line);
-      }
-    }
-    return numbered;
-  }
-
-  if (!clean) return numbered;
-  return new Map([[0, clean]]);
+  return apiNumber + "] " + groups.join("  ");
 }
 
-function renderCombined(apiAnswers) {
-  results.replaceChildren();
-
-  const parsed = apiAnswers
-    .filter((answer) => typeof answer === "string" && answer.trim())
-    .map(parseNumberedLines);
-
-  const questionNumbers = [...new Set(
-    parsed.flatMap((answerMap) => [...answerMap.keys()])
-  )].sort((a, b) => a - b);
-
-  for (const number of questionNumbers) {
-    const suggestions = [];
-    for (const answerMap of parsed) {
-      const value = answerMap.get(number);
-      if (!value) continue;
-      const normalized = value.toLocaleLowerCase().replace(/\s+/g, " ").trim();
-      if (!suggestions.some((item) => item.normalized === normalized)) {
-        suggestions.push({ value, normalized });
-      }
-    }
-
-    if (!suggestions.length) continue;
-    const line = document.createElement("p");
-    line.className = "answer-line";
-    line.textContent = number === 0
-      ? suggestions.map((item) => item.value).join(" / ")
-      : number + "] " + suggestions.map((item) => item.value).join(" / ");
-    results.appendChild(line);
-  }
+function renderApiResult(apiNumber, answers) {
+  const line = document.createElement("p");
+  line.className = "answer-line";
+  line.textContent = formatApiAnswers(apiNumber, answers);
+  results.appendChild(line);
 }
 
 function showError(message) {
@@ -131,38 +76,29 @@ async function runOnPopupOpen() {
       throw new Error("The saved lesson PDFs could not be opened. Re-import them in settings.");
     }
 
-    const answers = [null, null];
-    const errors = [];
+    const outcomes = await Promise.allSettled(apiKeys.map((apiKey) =>
+      analyzeScreenFromLesson({ apiKey, documents, screenshotDataUrl })
+    ));
 
-    const requests = apiKeys.map(async (apiKey, index) => {
-      try {
-        answers[index] = await analyzeScreenFromLesson({
-          apiKey,
-          documents,
-          screenshotDataUrl
-        });
-        renderCombined(answers);
-      } catch (error) {
-        errors.push(error?.message || "Gemini request failed.");
+    let received = 0;
+    for (let index = 0; index < outcomes.length; index += 1) {
+      const outcome = outcomes[index];
+      if (outcome.status === "fulfilled") {
+        renderApiResult(index + 1, outcome.value);
+        received += 1;
+      } else {
+        const message = outcome.reason?.message || "Gemini request failed.";
+        showError((status.textContent ? status.textContent + " · " : "") +
+          (index + 1) + "] " + message);
       }
-    });
-
-    await Promise.all(requests);
-
-    if (errors.length) {
-      showError([...new Set(errors)].join(" · "));
-    } else {
-      status.textContent = "";
-      status.hidden = true;
     }
 
-    if (!answers.some(Boolean) && !errors.length) {
-      showError("No response was returned.");
+    if (!received && !status.textContent) {
+      showError("No readable multiple-choice answers detected.");
     }
   } catch (error) {
     showError(error?.message || "Screen analysis failed.");
   }
 }
 
-// Clicking the pinned icon captures the active tab and starts both requests.
 void runOnPopupOpen();
