@@ -4,30 +4,17 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Lesson Study</title>
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="popup.css">
 </head>
-<body class="popup-page compact-popup">
-  <main class="compact-card">
-    <header class="compact-header">
-      <span class="brand-mark">LS</span>
-      <div>
-        <h1>Lesson Study</h1>
-        <p>Look up an idea in your course material</p>
-      </div>
-    </header>
-
-    <label for="lesson-select">Lesson PDF(s)</label>
-    <select id="lesson-select" multiple size="3"></select>
-
-    <label for="question">What do you want to understand?</label>
-    <textarea id="question" rows="3" maxlength="1500" placeholder="Enter a concept, term or question from your lesson…"></textarea>
-
-    <button id="ask" class="primary-button">Explain from my lessons</button>
-    <p id="status" class="compact-status" role="status"></p>
-
-    <section id="results" class="compact-results" aria-live="polite"></section>
-
-    <p class="compact-footer">The two analyses are independent. Results are explanations from your selected lessons, not answer choices for an active assessment.</p>
+<body>
+  <main class="popup">
+    <select id="lesson-select" multiple size="2" aria-label="Select lesson PDFs"></select>
+    <div class="ask-row">
+      <textarea id="question" rows="2" maxlength="1500" placeholder="Question or concept…" aria-label="Question or concept"></textarea>
+      <button id="ask" type="button" aria-label="Ask Gemini" title="Ask">↵</button>
+    </div>
+    <p id="status" role="status"></p>
+    <section id="results" aria-live="polite"></section>
   </main>
   <script type="module" src="popup.js"></script>
 </body>
