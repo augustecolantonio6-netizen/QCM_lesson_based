@@ -25,18 +25,21 @@ function captureVisibleTab() {
 }
 
 function formatApiAnswers(apiNumber, answers) {
-  const groups = answers
-    .map((item) => item.options.join("/"))
-    .filter(Boolean);
-
+  const groups = answers.map((item) => item.options.join("/")).filter(Boolean);
   return apiNumber + "] " + groups.join("  ");
 }
 
-function renderApiResult(apiNumber, answers) {
-  const line = document.createElement("p");
-  line.className = "answer-line";
-  line.textContent = formatApiAnswers(apiNumber, answers);
-  results.appendChild(line);
+function renderOutcomes(outcomes) {
+  results.replaceChildren();
+
+  outcomes.forEach((outcome, index) => {
+    if (outcome?.status !== "fulfilled") return;
+
+    const line = document.createElement("p");
+    line.className = "answer-line";
+    line.textContent = formatApiAnswers(index + 1, outcome.value);
+    results.appendChild(line);
+  });
 }
 
 function showError(message) {
@@ -76,24 +79,29 @@ async function runOnPopupOpen() {
       throw new Error("The saved lesson PDFs could not be opened. Re-import them in settings.");
     }
 
-    const outcomes = await Promise.allSettled(apiKeys.map((apiKey) =>
-      analyzeScreenFromLesson({ apiKey, documents, screenshotDataUrl })
-    ));
+    const outcomes = [null, null];
+    const errors = [];
 
-    let received = 0;
-    for (let index = 0; index < outcomes.length; index += 1) {
-      const outcome = outcomes[index];
-      if (outcome.status === "fulfilled") {
-        renderApiResult(index + 1, outcome.value);
-        received += 1;
-      } else {
-        const message = outcome.reason?.message || "Gemini request failed.";
-        showError((status.textContent ? status.textContent + " · " : "") +
-          (index + 1) + "] " + message);
+    await Promise.all(apiKeys.map(async (apiKey, index) => {
+      try {
+        const value = await analyzeScreenFromLesson({
+          apiKey,
+          documents,
+          screenshotDataUrl
+        });
+        outcomes[index] = { status: "fulfilled", value };
+      } catch (error) {
+        outcomes[index] = { status: "rejected", reason: error };
+        errors.push((index + 1) + "] " + (error?.message || "Gemini request failed."));
       }
-    }
 
-    if (!received && !status.textContent) {
+      // Render as each API completes, but always keep API 1 above API 2.
+      renderOutcomes(outcomes);
+    }));
+
+    if (errors.length) {
+      showError(errors.join(" · "));
+    } else if (!outcomes.some((outcome) => outcome?.value?.length)) {
       showError("No readable multiple-choice answers detected.");
     }
   } catch (error) {
