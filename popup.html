@@ -8,12 +8,19 @@
 </head>
 <body>
   <main class="popup">
-    <div class="ask-row">
-      <textarea id="question" rows="3" maxlength="1500" aria-label="Question" autofocus></textarea>
-      <button id="ask" type="button" aria-label="Send">↵</button>
-    </div>
-    <p id="status" role="status" aria-live="polite"></p>
-    <section id="results" aria-live="polite"></section>
+    <form id="question-form" class="ask-row">
+      <textarea
+        id="question"
+        rows="3"
+        maxlength="1500"
+        aria-label="Study question"
+        placeholder="Type or paste a study question about your saved PDFs…"
+        autofocus
+      ></textarea>
+      <button id="ask" type="submit" aria-label="Send question" title="Send to Gemini">↵</button>
+    </form>
+    <p id="status" role="status" aria-live="polite" data-state="idle">Type a question above, then press ↵ to send it to Gemini.</p>
+    <section id="results" aria-live="polite" aria-label="Gemini answers"></section>
   </main>
   <script type="module" src="popup.js"></script>
 </body>
