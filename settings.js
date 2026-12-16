@@ -3,17 +3,38 @@ import { importBundledLessons, listLessons, getLesson, saveLesson, deleteLesson 
 const key1 = document.getElementById("api-key-1");
 const key2 = document.getElementById("api-key-2");
 const settingsStatus = document.getElementById("settings-status");
+const contextStatus = document.getElementById("extension-context");
 const saveButton = document.getElementById("save-settings");
+const pdfInput = document.getElementById("pdf-files");
 const uploadStatus = document.getElementById("upload-status");
 const lessonList = document.getElementById("lesson-list");
+
+const extensionId = globalThis.chrome?.runtime?.id;
+const inExtensionPage =
+  location.protocol === "chrome-extension:" &&
+  Boolean(extensionId) &&
+  Boolean(globalThis.chrome?.storage?.local);
 
 let saveTimer = null;
 let saveQueue = Promise.resolve();
 
-async function persistKeys() {
-  if (!globalThis.chrome?.storage?.local) {
-    throw new Error("Open this page through the extension Options page, not as file://.");
+function disableSettings(disabled) {
+  key1.disabled = disabled;
+  key2.disabled = disabled;
+  saveButton.disabled = disabled;
+  pdfInput.disabled = disabled;
+}
+
+function requireExtensionPage() {
+  if (!inExtensionPage) {
+    throw new Error(
+      "This is not the installed extension page. Open dia://extensions → Lesson Study → Details → Extension options. Do not open settings.html from the unzipped folder."
+    );
   }
+}
+
+async function persistKeys() {
+  requireExtensionPage();
 
   const value = {
     geminiApiKey1: key1.value.trim(),
@@ -24,9 +45,9 @@ async function persistKeys() {
   const verify = await chrome.storage.local.get(["geminiApiKey1", "geminiApiKey2"]);
   if (verify.geminiApiKey1 !== value.geminiApiKey1 ||
       verify.geminiApiKey2 !== value.geminiApiKey2) {
-    throw new Error("The browser did not confirm the saved keys.");
+    throw new Error("Dia did not confirm that the API keys were saved.");
   }
-  settingsStatus.textContent = "Settings saved.";
+  settingsStatus.textContent = "Settings saved and verified.";
 }
 
 async function saveKeysNow() {
@@ -43,10 +64,7 @@ async function saveKeysNow() {
 }
 
 async function loadSettings() {
-  if (!globalThis.chrome?.storage?.local) {
-    settingsStatus.textContent = "Open this page from the extension Options menu, not as file://.";
-    return;
-  }
+  requireExtensionPage();
   const values = await chrome.storage.local.get(["geminiApiKey1", "geminiApiKey2"]);
   key1.value = values.geminiApiKey1 || "";
   key2.value = values.geminiApiKey2 || "";
@@ -54,12 +72,16 @@ async function loadSettings() {
 }
 
 function saveKeys() {
+  if (!inExtensionPage) return;
   clearTimeout(saveTimer);
   settingsStatus.textContent = "Unsaved changes…";
   saveTimer = setTimeout(() => {
-    saveQueue = saveQueue.then(persistKeys).catch((error) => {
-      settingsStatus.textContent = "Could not save keys: " + (error.message || "storage error");
-    });
+    saveQueue = saveQueue
+      .catch(() => {})
+      .then(persistKeys)
+      .catch((error) => {
+        settingsStatus.textContent = "Could not save keys: " + (error.message || "storage error");
+      });
   }, 250);
 }
 
@@ -70,6 +92,7 @@ function formatBytes(bytes) {
 }
 
 async function renderLessons() {
+  requireExtensionPage();
   const lessons = await listLessons();
   lessonList.replaceChildren();
 
@@ -101,8 +124,12 @@ async function renderLessons() {
       remove.type = "button";
       remove.textContent = "Remove";
       remove.addEventListener("click", async () => {
-        await deleteLesson(lesson.id);
-        await renderLessons();
+        try {
+          await deleteLesson(lesson.id);
+          await renderLessons();
+        } catch (error) {
+          uploadStatus.textContent = "Could not remove PDF: " + (error.message || "storage error");
+        }
       });
       row.appendChild(remove);
     }
@@ -113,7 +140,7 @@ async function renderLessons() {
 
 saveButton.addEventListener("click", async () => {
   const saved = await saveKeysNow();
-  if (saved) settingsStatus.textContent = "Settings saved.";
+  if (saved) settingsStatus.textContent = "Settings saved and verified.";
 });
 
 key1.addEventListener("input", saveKeys);
@@ -123,16 +150,18 @@ key2.addEventListener("change", saveKeysNow);
 key1.addEventListener("blur", saveKeysNow);
 key2.addEventListener("blur", saveKeysNow);
 
-document.getElementById("pdf-files").addEventListener("change", async (event) => {
+pdfInput.addEventListener("change", async (event) => {
   const files = [...event.target.files];
   if (!files.length) return;
 
-  const persist = await (navigator.storage && navigator.storage.persist
-    ? navigator.storage.persist()
-    : Promise.resolve(false)).catch(() => false);
-  uploadStatus.textContent = "Saving PDF(s)…";
-
   try {
+    requireExtensionPage();
+    uploadStatus.textContent = "Saving PDF(s)…";
+
+    const persist = await (navigator.storage?.persist
+      ? navigator.storage.persist()
+      : Promise.resolve(false)).catch(() => false);
+
     let count = 0;
     for (const file of files) {
       if (file.type !== "application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) {
@@ -149,8 +178,8 @@ document.getElementById("pdf-files").addEventListener("change", async (event) =>
       });
 
       const saved = await getLesson(id);
-      if (!saved || saved.blob.size !== file.size || saved.name !== file.name) {
-        throw new Error("The browser did not confirm that " + file.name + " was saved.");
+      if (!saved || !saved.blob || saved.blob.size !== file.size || saved.name !== file.name) {
+        throw new Error("Dia did not confirm that " + file.name + " was saved.");
       }
       count += 1;
       uploadStatus.textContent = "Saved " + count + "/" + files.length + " PDF(s)…";
@@ -161,16 +190,32 @@ document.getElementById("pdf-files").addEventListener("change", async (event) =>
     await renderLessons();
   } catch (error) {
     uploadStatus.textContent = "PDF save failed: " + (error.message || "unknown storage error");
-    await renderLessons();
+    if (inExtensionPage) {
+      try { await renderLessons(); } catch {}
+    }
   } finally {
     event.target.value = "";
   }
 });
 
-try {
-  await loadSettings();
-  await importBundledLessons();
-  await renderLessons();
-} catch (error) {
-  settingsStatus.textContent = "Settings could not load: " + (error.message || "unknown error");
+if (!inExtensionPage) {
+  contextStatus.textContent =
+    "Wrong page: this is not running inside Dia's installed extension. Nothing can be saved here.";
+  contextStatus.style.color = "#a33a32";
+  settingsStatus.textContent =
+    "Open dia://extensions → Lesson Study → Details → Extension options. Do not double-click settings.html.";
+  uploadStatus.textContent =
+    "PDF import disabled until you open the extension's Options page.";
+  lessonList.textContent = "Extension storage is not connected on this page.";
+  disableSettings(true);
+} else {
+  contextStatus.textContent = "Extension context active · " + location.origin;
+  try {
+    await loadSettings();
+    await importBundledLessons();
+    await renderLessons();
+  } catch (error) {
+    settingsStatus.textContent = "Settings could not load: " + (error.message || "unknown error");
+    uploadStatus.textContent = "PDF library could not load. Check Dia's extension errors.";
+  }
 }
