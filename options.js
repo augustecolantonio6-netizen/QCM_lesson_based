@@ -18,15 +18,20 @@ async function renderLessons() {
     lessonList.innerHTML = '<p class="empty-state">No lesson PDFs yet. Import a PDF above or add one to base_files/.</p>';
     return;
   }
-  lessonList.innerHTML = lessons.map((lesson) => `
-    <div class="lesson-row">
-      <div>
-        <strong>${escapeHtml(lesson.name)}</strong>
-        <span class="muted small">${lesson.source === "bundled" ? "Bundled in base_files" : "Imported locally"} · ${formatBytes(lesson.size)}</span>
+  lessonList.innerHTML = lessons.map((lesson) => {
+    const action = lesson.source === "bundled"
+      ? '<span class="muted small">Manage in base_files/index.json</span>'
+      : '<button class="text-button delete-lesson" data-id="' + escapeHtml(lesson.id) + '" type="button">Remove</button>';
+    return \`
+      <div class="lesson-row">
+        <div>
+          <strong>\${escapeHtml(lesson.name)}</strong>
+          <span class="muted small">\${lesson.source === "bundled" ? "Bundled in base_files" : "Imported locally"} · \${formatBytes(lesson.size)}</span>
+        </div>
+        \${action}
       </div>
-      <button class="text-button delete-lesson" data-id="${escapeHtml(lesson.id)}" type="button">Remove</button>
-    </div>
-  `).join("");
+    \`;
+  }).join("");
   lessonList.querySelectorAll(".delete-lesson").forEach((button) => {
     button.addEventListener("click", async () => {
       await deleteLesson(button.dataset.id);
@@ -41,7 +46,7 @@ function escapeHtml(value) {
   })[char]);
 }
 function formatBytes(bytes) {
-  return bytes < 1024 * 1024 ? `${Math.round(bytes / 1024)} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+  return bytes < 1024 * 1024 ? \`\${Math.round(bytes / 1024)} KB\` : \`\${(bytes / 1024 / 1024).toFixed(1)} MB\`;
 }
 
 document.getElementById("save-settings").addEventListener("click", async () => {
@@ -61,7 +66,7 @@ document.getElementById("pdf-files").addEventListener("change", async (event) =>
       await saveLesson({ id: crypto.randomUUID(), name: file.name, blob: file, size: file.size, source: "upload" });
       count += 1;
     }
-    uploadStatus.textContent = count ? `${count} PDF(s) stored locally.` : "No PDF was imported.";
+    uploadStatus.textContent = count ? count + " PDF(s) stored locally." : "No PDF was imported.";
     await renderLessons();
   } catch (error) {
     uploadStatus.textContent = error.message || "Could not import the PDF files.";
