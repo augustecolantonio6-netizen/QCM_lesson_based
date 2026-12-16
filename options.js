@@ -22,15 +22,13 @@ async function renderLessons() {
     const action = lesson.source === "bundled"
       ? '<span class="muted small">Manage in base_files/index.json</span>'
       : '<button class="text-button delete-lesson" data-id="' + escapeHtml(lesson.id) + '" type="button">Remove</button>';
-    return \`
-      <div class="lesson-row">
-        <div>
-          <strong>\${escapeHtml(lesson.name)}</strong>
-          <span class="muted small">\${lesson.source === "bundled" ? "Bundled in base_files" : "Imported locally"} · \${formatBytes(lesson.size)}</span>
-        </div>
-        \${action}
-      </div>
-    \`;
+    return '<div class="lesson-row">' +
+      '<div><strong>' + escapeHtml(lesson.name) + '</strong>' +
+      '<span class="muted small">' +
+      (lesson.source === "bundled" ? "Bundled in base_files" : "Imported locally") +
+      ' · ' + formatBytes(lesson.size) + '</span></div>' +
+      action +
+      '</div>';
   }).join("");
   lessonList.querySelectorAll(".delete-lesson").forEach((button) => {
     button.addEventListener("click", async () => {
@@ -46,7 +44,9 @@ function escapeHtml(value) {
   })[char]);
 }
 function formatBytes(bytes) {
-  return bytes < 1024 * 1024 ? \`\${Math.round(bytes / 1024)} KB\` : \`\${(bytes / 1024 / 1024).toFixed(1)} MB\`;
+  return bytes < 1024 * 1024
+    ? Math.round(bytes / 1024) + " KB"
+    : (bytes / 1024 / 1024).toFixed(1) + " MB";
 }
 
 document.getElementById("save-settings").addEventListener("click", async () => {
