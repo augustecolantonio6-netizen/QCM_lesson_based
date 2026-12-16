@@ -18,10 +18,6 @@ The popup displays the two independent primary answer lines, for example \\`1] A
 
 The popup has no question textbox, no written-answer mode, no answer-field injection, and no submit capability. Screenshots are held in memory for the requests.
 
-## Extension icon
-
-The toolbar and extension-manager icons use the transparent blue graduation-cap and question-sheet design in `icons/`, with optimized PNG sizes at 16, 32, 48, and 128 pixels.
-
 ## Install it in Dia
 
 1. Download the ZIP from the GitHub branch and extract it to a permanent folder, for example \`Documents/Dia-Lesson-Study\`.
