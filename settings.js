@@ -3,6 +3,7 @@ import { importBundledLessons, listLessons, getLesson, saveLesson, deleteLesson 
 const key1 = document.getElementById("api-key-1");
 const key2 = document.getElementById("api-key-2");
 const settingsStatus = document.getElementById("settings-status");
+const saveButton = document.getElementById("save-settings");
 const uploadStatus = document.getElementById("upload-status");
 const lessonList = document.getElementById("lesson-list");
 
@@ -25,18 +26,20 @@ async function persistKeys() {
       verify.geminiApiKey2 !== value.geminiApiKey2) {
     throw new Error("The browser did not confirm the saved keys.");
   }
-  settingsStatus.textContent = "Saved automatically.";
+  settingsStatus.textContent = "Settings saved.";
 }
 
-function saveKeysNow() {
+async function saveKeysNow() {
   clearTimeout(saveTimer);
   settingsStatus.textContent = "Saving…";
-  saveQueue = saveQueue
-    .then(persistKeys)
-    .catch((error) => {
-      settingsStatus.textContent = "Could not save keys: " + (error.message || "storage error");
-    });
-  return saveQueue;
+  try {
+    await saveQueue;
+    await persistKeys();
+    return true;
+  } catch (error) {
+    settingsStatus.textContent = "Could not save keys: " + (error.message || "storage error");
+    return false;
+  }
 }
 
 async function loadSettings() {
@@ -52,8 +55,12 @@ async function loadSettings() {
 
 function saveKeys() {
   clearTimeout(saveTimer);
-  settingsStatus.textContent = "Saving…";
-  saveTimer = setTimeout(saveKeysNow, 250);
+  settingsStatus.textContent = "Unsaved changes…";
+  saveTimer = setTimeout(() => {
+    saveQueue = saveQueue.then(persistKeys).catch((error) => {
+      settingsStatus.textContent = "Could not save keys: " + (error.message || "storage error");
+    });
+  }, 250);
 }
 
 function formatBytes(bytes) {
@@ -103,6 +110,11 @@ async function renderLessons() {
     lessonList.appendChild(row);
   }
 }
+
+saveButton.addEventListener("click", async () => {
+  const saved = await saveKeysNow();
+  if (saved) settingsStatus.textContent = "Settings saved.";
+});
 
 key1.addEventListener("input", saveKeys);
 key2.addEventListener("input", saveKeys);
