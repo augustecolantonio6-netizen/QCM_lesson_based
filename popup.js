@@ -6,6 +6,11 @@ const askButton = document.getElementById("ask");
 const status = document.getElementById("status");
 const results = document.getElementById("results");
 
+// Every toolbar-popup opening starts with a fresh, empty question field.
+questionInput.value = "";
+results.replaceChildren();
+status.textContent = "";
+
 function addText(parent, tag, className, value) {
   const element = document.createElement(tag);
   if (className) element.className = className;
