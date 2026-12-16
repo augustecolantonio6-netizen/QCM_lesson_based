@@ -23,7 +23,10 @@ function renderAnalysis(index, payload) {
   const row = document.createElement("div");
   row.className = "result-row";
   addText(row, "span", "result-index", index + "]");
-  addText(row, "p", "result-text", payload.explanation || "No explanation returned.");
+  addText(row, "p", "result-text", payload.answer || payload.explanation || "No answer returned.");
+  if (payload.explanation && payload.answer && payload.explanation !== payload.answer) {
+    addText(row, "p", "result-quote", payload.explanation);
+  }
 
   const exactText = payload.definitionVerbatim || payload.lessonQuote;
   if (exactText) {
