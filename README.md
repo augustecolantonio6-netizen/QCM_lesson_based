@@ -7,10 +7,13 @@ A compact, local-first Manifest V3 extension for Dia, intended for non-graded pr
 1. The popup immediately displays **Thinking…**.
 2. The extension captures the currently visible tab as a JPEG screenshot.
 3. It reads two Gemini API keys from extension-local storage and loads the lesson PDFs saved in IndexedDB.
-4. It sends the screenshot and PDFs independently to Gemini using each API key.
-5. The popup displays the two independent answer lines only, for example \`1] A/B\` and \`2] B/C\`. Diverging results remain visible.
+4. For each API key, it reuses a Gemini context cache containing the lesson PDFs and stable analysis instructions. The two API keys have separate caches because caches belong to the Google API project associated with each key.
+5. The screenshot is sent on every click; the PDFs are uploaded and cached again only when the cache expires or the lesson library changes.
+6. If explicit caching is unavailable or cache creation fails, that API request automatically falls back to the original uncached PDF request.
 
-The tool is designed for non-graded training and self-correction. Gemini uses the screenshot's visible question numbering and answer-option labels, uses the saved lesson PDFs as the primary source, and omits questions it cannot determine reliably.
+The explicit context cache lasts one hour. The cache and uploaded PDF file references are associated with the relevant API key/project. File references are reused when rebuilding an expired cache while the Gemini Files API still retains them. The extension stores only cache metadata and SHA-256 fingerprints in extension storage; it does not store a copy of the PDFs remotely itself. Google receives the lesson PDFs and screenshots as part of the Gemini requests.
+
+The popup displays the two independent answer lines only, for example \`1] A/B\` and \`2] B/C\`. Diverging results remain visible.
 
 The popup has no question textbox, no written-answer mode, no answer-field injection, and no submit capability. Screenshots are held in memory for the requests.
 
@@ -35,8 +38,9 @@ Keep using the same extracted folder. Replace its files with the latest ZIP cont
 
 - API keys use \`chrome.storage.local\`.
 - PDFs use IndexedDB in the extension's origin.
+- Cache names, expiry timestamps, uploaded PDF URIs and PDF fingerprints use \`chrome.storage.local\`.
 - Screenshots are captured only after the pinned icon is clicked and are held in memory for the Gemini requests.
-- Screenshots and saved PDFs are sent to Google's Gemini API.
+- Screenshots and saved PDFs are sent to Google's Gemini API. Google retains uploaded Files API documents for a limited time and cached content until its cache TTL expires.
 - API keys are stored locally in the browser profile but are not encrypted by this extension.
 
 Do not commit private lesson PDFs or API keys to this public repository.
