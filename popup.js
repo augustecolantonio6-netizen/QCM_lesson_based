@@ -66,13 +66,14 @@ async function runOnPopupOpen() {
     await importBundledLessons();
 
     const [keys, lessonSummaries] = await Promise.all([
-      chrome.storage.local.get(["geminiApiKey1", "geminiApiKey2"]),
+      chrome.storage.local.get(["geminiApiKey1", "geminiApiKey2", "geminiApiKey3"]),
       listLessons()
     ]);
 
-    const apiKeys = [keys.geminiApiKey1, keys.geminiApiKey2];
-    if (apiKeys.some((key) => !key)) {
-      throw new Error("Save both Gemini API keys in extension settings.");
+    const primaryApiKeys = [keys.geminiApiKey1, keys.geminiApiKey2];
+    const fallbackApiKey = keys.geminiApiKey3;
+    if (primaryApiKeys.some((key) => !key)) {
+      throw new Error("Save both primary Gemini API keys in extension settings.");
     }
     if (!lessonSummaries.length) {
       throw new Error("Add at least one lesson PDF in extension settings.");
@@ -88,9 +89,9 @@ async function runOnPopupOpen() {
       throw new Error("The saved lesson PDFs could not be opened. Re-import them in settings.");
     }
 
-    const outcomes = [null, null];
+    const outcomes = [null, null, null];
 
-    await Promise.all(apiKeys.map(async (apiKey, index) => {
+    await Promise.all(primaryApiKeys.map(async (apiKey, index) => {
       try {
         const value = await analyzeScreenFromLesson({
           apiKey,
@@ -102,15 +103,42 @@ async function runOnPopupOpen() {
         outcomes[index] = { status: "rejected", reason: error };
       }
 
-      // Each successful API result appears immediately; API 1 stays above API 2.
+      // Each successful primary result appears immediately; API 1 stays above API 2.
       renderOutcomes(outcomes);
     }));
 
+    const bothPrimaryKeysFailed = outcomes.slice(0, 2).every(
+      (outcome) => outcome?.status === "rejected"
+    );
+
+    // Key 3 is a true fallback: never call it unless both primary requests fail.
+    if (bothPrimaryKeysFailed && fallbackApiKey) {
+      try {
+        const value = await analyzeScreenFromLesson({
+          apiKey: fallbackApiKey,
+          documents,
+          screenshotDataUrl
+        });
+        outcomes[2] = { status: "fulfilled", value };
+      } catch (error) {
+        outcomes[2] = { status: "rejected", reason: error };
+      }
+      renderOutcomes(outcomes);
+    }
+
+    const fallbackSucceeded = outcomes[2]?.status === "fulfilled";
     const errors = outcomes
-      .map((outcome, index) => outcome?.status === "rejected"
-        ? (index + 1) + "] " + (outcome.reason?.message || "Gemini request failed.")
-        : null)
+      .map((outcome, index) => {
+        if (fallbackSucceeded && index < 2) return null;
+        return outcome?.status === "rejected"
+          ? (index + 1) + "] " + (outcome.reason?.message || "Gemini request failed.")
+          : null;
+      })
       .filter(Boolean);
+
+    if (bothPrimaryKeysFailed && !fallbackApiKey) {
+      errors.push("Fallback key 3 is not configured.");
+    }
 
     const hasAnswers = outcomes.some((outcome) =>
       outcome?.status === "fulfilled" && outcome.value.length > 0
