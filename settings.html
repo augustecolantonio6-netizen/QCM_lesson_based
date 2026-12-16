@@ -11,31 +11,26 @@
     <header class="page-header">
       <span class="eyebrow">DIA LESSON STUDY</span>
       <h1>Local settings</h1>
-      <p class="muted">Manage your Gemini API keys and course PDFs. This page is separate from the toolbar popup.</p>
+      <p class="muted">Changes save automatically in this browser profile.</p>
     </header>
 
     <section class="panel">
       <h2>Gemini API keys</h2>
-      <p class="muted">Keys are stored in this browser profile using chrome.storage.local. They are not encrypted by the extension.</p>
       <label for="api-key-1">API key 1</label>
       <input id="api-key-1" type="password" autocomplete="off" placeholder="Gemini API key 1">
       <label for="api-key-2">API key 2</label>
       <input id="api-key-2" type="password" autocomplete="off" placeholder="Gemini API key 2">
-      <label for="model-name">Model</label>
-      <input id="model-name" type="text" value="gemini-3.5-flash-lite" readonly>
-      <button id="save-settings" class="primary-button">Save keys locally</button>
-      <p id="settings-status" class="status" role="status"></p>
+      <p id="settings-status" class="status" role="status" aria-live="polite">Loading saved keys…</p>
     </section>
 
     <section class="panel">
-      <h2>Local course PDFs</h2>
-      <p class="muted">Imported files stay in this browser profile. You can also bundle PDFs in base_files/ and list their names in index.json.</p>
+      <h2>Course PDFs</h2>
       <input id="pdf-files" type="file" accept="application/pdf,.pdf" multiple>
-      <p id="upload-status" class="status" role="status"></p>
+      <p id="upload-status" class="status" role="status" aria-live="polite">Imported PDFs are saved automatically.</p>
       <div id="lesson-list" class="lesson-list"></div>
     </section>
 
-    <footer class="footer-note">This settings page is packaged as part of the extension. Open it through Dia's extension Options page so it can access the extension's local storage. Opening it as a plain file:// page will not grant access to chrome.storage.</footer>
+    <footer class="footer-note">Open this page through Dia → Extensions → Lesson Study → Options. A normal file:// copy cannot access the extension's storage.</footer>
   </main>
   <script type="module" src="settings.js"></script>
 </body>
