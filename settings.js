@@ -9,6 +9,36 @@ const lessonList = document.getElementById("lesson-list");
 let saveTimer = null;
 let saveQueue = Promise.resolve();
 
+async function persistKeys() {
+  if (!globalThis.chrome?.storage?.local) {
+    throw new Error("Open this page through the extension Options page, not as file://.");
+  }
+
+  const value = {
+    geminiApiKey1: key1.value.trim(),
+    geminiApiKey2: key2.value.trim()
+  };
+
+  await chrome.storage.local.set(value);
+  const verify = await chrome.storage.local.get(["geminiApiKey1", "geminiApiKey2"]);
+  if (verify.geminiApiKey1 !== value.geminiApiKey1 ||
+      verify.geminiApiKey2 !== value.geminiApiKey2) {
+    throw new Error("The browser did not confirm the saved keys.");
+  }
+  settingsStatus.textContent = "Saved automatically.";
+}
+
+function saveKeysNow() {
+  clearTimeout(saveTimer);
+  settingsStatus.textContent = "Saving…";
+  saveQueue = saveQueue
+    .then(persistKeys)
+    .catch((error) => {
+      settingsStatus.textContent = "Could not save keys: " + (error.message || "storage error");
+    });
+  return saveQueue;
+}
+
 async function loadSettings() {
   if (!globalThis.chrome?.storage?.local) {
     settingsStatus.textContent = "Open this page from the extension Options menu, not as file://.";
@@ -23,23 +53,7 @@ async function loadSettings() {
 function saveKeys() {
   clearTimeout(saveTimer);
   settingsStatus.textContent = "Saving…";
-  saveTimer = setTimeout(() => {
-    saveQueue = saveQueue.then(async () => {
-      const value = {
-        geminiApiKey1: key1.value.trim(),
-        geminiApiKey2: key2.value.trim()
-      };
-      await chrome.storage.local.set(value);
-      const verify = await chrome.storage.local.get(["geminiApiKey1", "geminiApiKey2"]);
-      if (verify.geminiApiKey1 !== value.geminiApiKey1 ||
-          verify.geminiApiKey2 !== value.geminiApiKey2) {
-        throw new Error("The browser did not confirm the saved keys.");
-      }
-      settingsStatus.textContent = "Saved automatically.";
-    }).catch((error) => {
-      settingsStatus.textContent = "Could not save keys: " + (error.message || "storage error");
-    });
-  }, 300);
+  saveTimer = setTimeout(saveKeysNow, 250);
 }
 
 function formatBytes(bytes) {
@@ -92,16 +106,18 @@ async function renderLessons() {
 
 key1.addEventListener("input", saveKeys);
 key2.addEventListener("input", saveKeys);
-key1.addEventListener("change", saveKeys);
-key2.addEventListener("change", saveKeys);
-key1.addEventListener("blur", saveKeys);
-key2.addEventListener("blur", saveKeys);
+key1.addEventListener("change", saveKeysNow);
+key2.addEventListener("change", saveKeysNow);
+key1.addEventListener("blur", saveKeysNow);
+key2.addEventListener("blur", saveKeysNow);
 
 document.getElementById("pdf-files").addEventListener("change", async (event) => {
   const files = [...event.target.files];
   if (!files.length) return;
 
-  const persist = await navigator.storage?.persist?.().catch(() => false);
+  const persist = await (navigator.storage && navigator.storage.persist
+    ? navigator.storage.persist()
+    : Promise.resolve(false)).catch(() => false);
   uploadStatus.textContent = "Saving PDF(s)…";
 
   try {
