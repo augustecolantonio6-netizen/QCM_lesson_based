@@ -4,78 +4,108 @@ import { analyzeScreenFromLesson } from "./lib/gemini.js";
 const status = document.getElementById("status");
 const results = document.getElementById("results");
 
-function addText(parent, tag, className, value) {
-  const element = document.createElement(tag);
-  if (className) element.className = className;
-  element.textContent = value || "";
-  parent.appendChild(element);
-  return element;
-}
-
-function createResultRow(index) {
-  const row = document.createElement("div");
-  row.className = "result-row";
-  addText(row, "span", "result-index", "Gemini " + index);
-  addText(row, "p", "result-text", "Waiting for response…");
-  results.appendChild(row);
-  return row;
-}
-
-function renderResult(row, answer) {
-  row.replaceChildren();
-  row.className = "result-row";
-  addText(row, "span", "result-index", row.dataset.label);
-  addText(row, "p", "result-text", answer);
-}
-
-function renderError(row, error) {
-  row.replaceChildren();
-  row.className = "result-row result-error";
-  addText(row, "span", "result-index", row.dataset.label);
-  addText(row, "p", "result-text", error?.message || "Gemini request failed.");
-}
-
-function newResultRow(index) {
-  const row = createResultRow(index);
-  row.dataset.label = "Gemini " + index;
-  return row;
-}
-
 function captureVisibleTab() {
   return new Promise((resolve, reject) => {
     if (!chrome.tabs?.captureVisibleTab) {
-      reject(new Error("Dia does not expose the visible-tab capture API to this extension."));
+      reject(new Error("Screen capture is unavailable in this browser."));
       return;
     }
 
-    chrome.tabs.captureVisibleTab(
-      undefined,
-      { format: "jpeg", quality: 82 },
-      (dataUrl) => {
-        const lastError = chrome.runtime.lastError;
-        if (lastError) {
-          reject(new Error("Screen capture failed: " + lastError.message));
-        } else if (!dataUrl || !dataUrl.startsWith("data:image/")) {
-          reject(new Error("Dia did not return a screenshot of the current tab."));
-        } else {
-          resolve(dataUrl);
-        }
+    chrome.tabs.captureVisibleTab(undefined, { format: "jpeg", quality: 82 }, (dataUrl) => {
+      const lastError = chrome.runtime.lastError;
+      if (lastError) {
+        reject(new Error("Capture failed: " + lastError.message));
+      } else if (!dataUrl || !dataUrl.startsWith("data:image/")) {
+        reject(new Error("No screenshot was returned."));
+      } else {
+        resolve(dataUrl);
       }
-    );
+    });
   });
 }
 
-async function runOnPopupOpen() {
+function parseNumberedLines(text) {
+  const clean = String(text || "")
+    .replace(/^\x60{3}[^\n]*\n?/i, "")
+    .replace(/\n?\x60{3}$/i, "")
+    .trim();
+
+  const numbered = new Map();
+  const unnumbered = [];
+
+  for (const rawLine of clean.split(/\r?\n/)) {
+    const line = rawLine
+      .replace(/^\s*(?:[-*•]+\s*)?/, "")
+      .replace(/\*\*/g, "")
+      .trim();
+    if (!line) continue;
+
+    const match = line.match(/^(\d+)\s*[\].):-]\s*(.+)$/);
+    if (match) {
+      const value = match[2].trim();
+      if (value) numbered.set(Number(match[1]), value);
+    } else {
+      unnumbered.push(line);
+    }
+  }
+
+  if (numbered.size) {
+    for (const line of unnumbered) {
+      if (/^no readable practice questions detected/i.test(line)) {
+        numbered.set(0, line);
+      }
+    }
+    return numbered;
+  }
+
+  if (!clean) return numbered;
+  return new Map([[0, clean]]);
+}
+
+function renderCombined(apiAnswers) {
   results.replaceChildren();
-  status.textContent = "Capturing the visible tab…";
-  status.dataset.state = "working";
+
+  const parsed = apiAnswers
+    .filter((answer) => typeof answer === "string" && answer.trim())
+    .map(parseNumberedLines);
+
+  const questionNumbers = [...new Set(
+    parsed.flatMap((answerMap) => [...answerMap.keys()])
+  )].sort((a, b) => a - b);
+
+  for (const number of questionNumbers) {
+    const suggestions = [];
+    for (const answerMap of parsed) {
+      const value = answerMap.get(number);
+      if (!value) continue;
+      const normalized = value.toLocaleLowerCase().replace(/\s+/g, " ").trim();
+      if (!suggestions.some((item) => item.normalized === normalized)) {
+        suggestions.push({ value, normalized });
+      }
+    }
+
+    if (!suggestions.length) continue;
+    const line = document.createElement("p");
+    line.className = "answer-line";
+    line.textContent = number === 0
+      ? suggestions.map((item) => item.value).join(" / ")
+      : number + "] " + suggestions.map((item) => item.value).join(" / ");
+    results.appendChild(line);
+  }
+}
+
+function showError(message) {
+  status.textContent = message;
+  status.hidden = false;
+}
+
+async function runOnPopupOpen() {
+  status.textContent = "";
+  status.hidden = true;
+  results.replaceChildren();
 
   try {
-    // The toolbar-action click grants activeTab for the current tab.
-    // Capture immediately; the extension popup itself is not part of the tab image.
     const screenshotDataUrl = await captureVisibleTab();
-
-    status.textContent = "Screen captured. Loading API keys and saved lesson PDFs…";
     await importBundledLessons();
 
     const [keys, lessonSummaries] = await Promise.all([
@@ -85,13 +115,12 @@ async function runOnPopupOpen() {
 
     const apiKeys = [keys.geminiApiKey1, keys.geminiApiKey2];
     if (apiKeys.some((key) => !key)) {
-      throw new Error("Both Gemini API keys must be saved. Open Extension options and save them.");
+      throw new Error("Save both Gemini API keys in extension settings.");
     }
     if (!lessonSummaries.length) {
-      throw new Error("No lesson PDFs are saved. Add your course PDFs in Extension options.");
+      throw new Error("Add at least one lesson PDF in extension settings.");
     }
 
-    status.textContent = "Loading " + lessonSummaries.length + " saved PDF(s)…";
     const lessons = await Promise.all(lessonSummaries.map((lesson) => getLesson(lesson.id)));
     const documents = lessons.filter((lesson) => lesson?.blob).map((lesson) => ({
       name: lesson.name,
@@ -99,52 +128,41 @@ async function runOnPopupOpen() {
     }));
 
     if (!documents.length) {
-      throw new Error("The saved PDFs could not be opened. Re-import them in Extension options.");
+      throw new Error("The saved lesson PDFs could not be opened. Re-import them in settings.");
     }
 
-    const rows = [newResultRow(1), newResultRow(2)];
-    status.textContent = "Sending the captured screen and " + documents.length + " PDF(s) to Gemini…";
+    const answers = [null, null];
+    const errors = [];
 
-    let completed = 0;
-    let succeeded = 0;
     const requests = apiKeys.map(async (apiKey, index) => {
       try {
-        const answer = await analyzeScreenFromLesson({
+        answers[index] = await analyzeScreenFromLesson({
           apiKey,
           documents,
           screenshotDataUrl
         });
-        renderResult(rows[index], answer);
-        succeeded += 1;
+        renderCombined(answers);
       } catch (error) {
-        renderError(rows[index], error);
-      } finally {
-        completed += 1;
-        status.textContent = completed === 2
-          ? succeeded + "/2 Gemini responses received."
-          : succeeded + "/2 responses received · waiting for the other API…";
-        status.dataset.state = succeeded ? "success" : "working";
+        errors.push(error?.message || "Gemini request failed.");
       }
     });
 
     await Promise.all(requests);
 
-    if (succeeded === 2) {
-      status.textContent = "Both Gemini responses received.";
-      status.dataset.state = "success";
-    } else if (succeeded === 1) {
-      status.textContent = "One Gemini response received. The other API error is shown below.";
-      status.dataset.state = "error";
+    if (errors.length) {
+      showError([...new Set(errors)].join(" · "));
     } else {
-      status.textContent = "Neither Gemini API returned a response. See the errors below.";
-      status.dataset.state = "error";
+      status.textContent = "";
+      status.hidden = true;
+    }
+
+    if (!answers.some(Boolean) && !errors.length) {
+      showError("No response was returned.");
     }
   } catch (error) {
-    status.textContent = error.message || "The screen could not be analyzed.";
-    status.dataset.state = "error";
+    showError(error?.message || "Screen analysis failed.");
   }
 }
 
-// Clicking the pinned action opens this popup and starts capture automatically.
-// There is no question field, copy button, written-answer mode, or extra send step.
+// Clicking the pinned icon captures the active tab and starts both requests.
 void runOnPopupOpen();
