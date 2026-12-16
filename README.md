@@ -2,26 +2,25 @@
 
 A compact, local-first Manifest V3 extension for Dia.
 
-## Interface
+## Popup
 
-- Clicking the pinned toolbar icon opens a small, plain white popup.
-- The popup has no cards, decorative header, or heavy borders.
-- Select local lesson PDFs, type a question or concept, and press Enter or the arrow.
-- Two independent Gemini requests return source-grounded explanations.
-- Exact definitions and supporting extracts have a Copy control.
-- Settings live in the separate local extension page `settings.html`, registered as the extension Options page.
+- Small plain white toolbar popup with no title, subtitles, labels or decorative cards.
+- A single question field and compact text results.
+- All PDFs saved in the extension's local lesson library are used automatically.
+- Two independent Gemini requests are run in parallel.
 
-## Local course material
+## Settings and persistence
 
-- Import PDFs in Settings.
-- Or add PDFs to `base_files/` and list their filenames in `base_files/index.json`.
-- PDFs are stored in the browser's local IndexedDB database.
-- Gemini API keys are stored in `chrome.storage.local`.
+- API keys autosave while typing and immediately when leaving either key field.
+- The extension reads the keys back after saving to verify persistence.
+- PDFs are stored in IndexedDB and each import is read back to verify the saved file.
+- Settings live in `settings.html`, registered as the extension Options page.
+- PDF files can also be bundled under `base_files/` and named in `base_files/index.json`.
 
-## Boundaries
+## Important
 
-This is a manual study lookup tool. It does not capture screenshots, inspect active webpage contents, choose answer letters for live assessments, fill website fields, or submit forms. The toolbar popup is positioned by Dia beside the pinned extension icon; browser action popups cannot be freely positioned over the webpage.
+Open settings through Dia → Extensions → Lesson Study → Options. A normal `file://` page cannot access the extension's `chrome.storage` or IndexedDB origin. API keys are stored locally in the browser profile but are not encrypted by this extension.
 
-The settings page must be opened through Dia's extension Options page so it can access extension storage. Opening it as a plain `file://` page does not grant access to `chrome.storage`.
+This is a manual study lookup tool. It does not capture active webpages, fill fields or submit forms.
 
 Do not commit private lesson PDFs or API keys to this public repository.
