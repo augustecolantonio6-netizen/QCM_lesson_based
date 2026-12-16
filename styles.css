@@ -197,3 +197,41 @@ blockquote { border-left: 3px solid #abdcd1; margin: 9px 0; padding: 3px 10px; c
   font-size: 9px;
   line-height: 1.4;
 }
+
+
+/* Compact browser-action popup: anchored by Dia beside the toolbar icon. */
+.compact-popup {
+  width: 360px;
+  min-width: 320px;
+  max-width: 360px;
+  max-height: 580px;
+  overflow-y: auto;
+  background: #fff;
+}
+.compact-card { padding: 14px; background: #fff; }
+.compact-header { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+.compact-header h1 { margin: 0 0 2px; font-size: 15px; font-weight: 700; }
+.compact-header p { margin: 0; color: #74817e; font-size: 11px; }
+.compact-popup label { display: block; margin: 10px 0 5px; font-size: 11px; font-weight: 650; }
+.compact-popup select { min-height: 62px; max-height: 88px; padding: 5px; font-size: 11px; }
+.compact-popup textarea {
+  width: 100%; resize: vertical; min-height: 64px; padding: 8px 9px;
+  border: 1px solid #d5dfdc; border-radius: 6px; font: inherit; font-size: 12px;
+  color: #20302e; outline: none;
+}
+.compact-popup textarea:focus, .compact-popup select:focus {
+  border-color: #82bdb1; box-shadow: 0 0 0 2px rgba(8,124,112,.08);
+}
+.compact-popup .primary-button { width: 100%; margin-top: 9px; padding: 8px 10px; font-size: 12px; }
+.compact-status { min-height: 14px; margin: 7px 0 3px; color: #64736f; font-size: 10px; line-height: 1.4; }
+.compact-results { display: grid; gap: 7px; }
+.analysis-card { border: 1px solid #e1e9e6; border-radius: 7px; background: #fff; padding: 9px; }
+.analysis-label {
+  margin: 0 0 5px; color: #087c70; font-size: 9px; font-weight: 800;
+  letter-spacing: .7px; text-transform: uppercase;
+}
+.analysis-explanation { margin: 0; color: #243330; font-size: 11px; line-height: 1.45; white-space: pre-wrap; }
+.analysis-subtitle { margin: 8px 0 3px; color: #697975; font-size: 9px; font-weight: 700; }
+.analysis-quote { margin: 0; border-left: 2px solid #addbd1; padding: 2px 7px; color: #56635f; font-size: 10px; line-height: 1.4; }
+.analysis-error { border-color: #f0d7d4; }
+.compact-footer { margin: 10px 1px 0; color: #84908d; font-size: 9px; line-height: 1.4; }
