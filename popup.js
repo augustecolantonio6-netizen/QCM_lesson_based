@@ -15,21 +15,37 @@ function addText(parent, tag, className, value) {
   return element;
 }
 
-function renderAnalysis(label, payload) {
-  const card = document.createElement("article");
-  card.className = "analysis-card";
-  addText(card, "p", "analysis-label", label);
-  addText(card, "p", "analysis-explanation", payload.explanation || "No explanation returned.");
+function renderAnalysis(index, payload) {
+  const row = document.createElement("div");
+  row.className = "result-row";
+  addText(row, "span", "result-index", index + "]");
+  addText(row, "p", "result-text", payload.explanation || "No explanation returned.");
 
-  if (payload.definitionVerbatim) {
-    addText(card, "p", "analysis-subtitle", "Definition from the lesson");
-    addText(card, "blockquote", "analysis-quote", payload.definitionVerbatim);
-  } else if (payload.lessonQuote) {
-    addText(card, "p", "analysis-subtitle", "Supporting passage");
-    addText(card, "blockquote", "analysis-quote", payload.lessonQuote);
+  const exactText = payload.definitionVerbatim || payload.lessonQuote;
+  if (exactText) {
+    const copy = document.createElement("button");
+    copy.type = "button";
+    copy.className = "copy-button";
+    copy.textContent = "Copy";
+    copy.title = payload.definitionVerbatim ? "Copy exact lesson definition" : "Copy supporting extract";
+    copy.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(exactText);
+        copy.textContent = "Copied";
+      } catch {
+        copy.textContent = "Copy unavailable";
+      }
+    });
+    row.appendChild(copy);
+
+    if (payload.definitionVerbatim) {
+      addText(row, "p", "result-definition", payload.definitionVerbatim);
+    } else {
+      addText(row, "p", "result-quote", payload.lessonQuote);
+    }
   }
 
-  return card;
+  return row;
 }
 
 async function loadLessons() {
@@ -38,7 +54,7 @@ async function loadLessons() {
 
   if (!lessons.length) {
     const option = document.createElement("option");
-    option.textContent = "No PDFs — add them in settings.html";
+    option.textContent = "Add PDFs in settings.html";
     option.disabled = true;
     lessonSelect.appendChild(option);
     return;
@@ -50,27 +66,26 @@ async function loadLessons() {
     option.textContent = lesson.name;
     lessonSelect.appendChild(option);
   }
-
   if (lessons.length === 1) lessonSelect.options[0].selected = true;
 }
 
-askButton.addEventListener("click", async () => {
+async function ask() {
   const question = questionInput.value.trim();
   const ids = [...lessonSelect.selectedOptions].map((option) => option.value);
 
   if (!question) {
-    status.textContent = "Enter a concept or question first.";
+    status.textContent = "Enter a question first.";
     questionInput.focus();
     return;
   }
   if (!ids.length) {
-    status.textContent = "Select at least one lesson PDF.";
+    status.textContent = "Select a lesson PDF.";
     return;
   }
 
   askButton.disabled = true;
   results.replaceChildren();
-  status.textContent = "Reading your selected lesson(s)…";
+  status.textContent = "…";
 
   try {
     const [keys, lessons] = await Promise.all([
@@ -79,17 +94,14 @@ askButton.addEventListener("click", async () => {
     ]);
 
     if (!keys.geminiApiKey1 || !keys.geminiApiKey2) {
-      throw new Error("Add both API keys in settings.html first.");
+      throw new Error("Add both API keys in the extension's settings page.");
     }
 
     const documents = lessons.filter(Boolean).map((lesson) => ({
       name: lesson.name,
       blob: lesson.blob
     }));
-
     if (!documents.length) throw new Error("The selected PDFs could not be loaded.");
-
-    status.textContent = "Running the two independent Gemini analyses…";
 
     const outcomes = await Promise.allSettled([
       explainFromLesson({ apiKey: keys.geminiApiKey1, documents, question }),
@@ -100,26 +112,30 @@ askButton.addEventListener("click", async () => {
     for (let index = 0; index < outcomes.length; index += 1) {
       const outcome = outcomes[index];
       if (outcome.status === "fulfilled") {
-        results.appendChild(renderAnalysis("Analysis " + (index + 1), outcome.value));
+        results.appendChild(renderAnalysis(index + 1, outcome.value));
         shown += 1;
       } else {
-        const card = document.createElement("article");
-        card.className = "analysis-card analysis-error";
-        addText(card, "p", "analysis-label", "Analysis " + (index + 1));
-        addText(card, "p", "", outcome.reason?.message || "This request failed.");
-        results.appendChild(card);
+        const row = document.createElement("div");
+        row.className = "result-row";
+        addText(row, "span", "result-index", (index + 1) + "]");
+        addText(row, "p", "result-text", outcome.reason?.message || "Request failed.");
+        results.appendChild(row);
       }
     }
 
-    status.textContent = shown === 2
-      ? "Both analyses are ready."
-      : shown === 1
-        ? "One analysis succeeded; the other request failed."
-        : "Neither request succeeded. Check the API keys and PDF size.";
+    status.textContent = shown === 2 ? "" : shown === 1 ? "One request failed." : "Both requests failed.";
   } catch (error) {
     status.textContent = error.message || "Could not consult the selected lessons.";
   } finally {
     askButton.disabled = false;
+  }
+}
+
+askButton.addEventListener("click", ask);
+questionInput.addEventListener("keydown", (event) => {
+  if (event.key === "Enter" && !event.shiftKey) {
+    event.preventDefault();
+    ask();
   }
 });
 
