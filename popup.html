@@ -8,10 +8,9 @@
 </head>
 <body>
   <main class="popup">
-    <select id="lesson-select" multiple size="2" aria-label="Select lesson PDFs"></select>
     <div class="ask-row">
-      <textarea id="question" rows="2" maxlength="1500" placeholder="Question or concept…" aria-label="Question or concept"></textarea>
-      <button id="ask" type="button" aria-label="Ask Gemini" title="Ask">↵</button>
+      <textarea id="question" rows="1" maxlength="1500" placeholder="…" aria-label="Question" autofocus></textarea>
+      <button id="ask" type="button" aria-label="Send question" title="Send">↵</button>
     </div>
     <p id="status" role="status"></p>
     <section id="results" aria-live="polite"></section>
