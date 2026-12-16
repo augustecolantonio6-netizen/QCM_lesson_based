@@ -1,7 +1,6 @@
-import { listLessons, getLesson } from "./lib/db.js";
+import { importBundledLessons, listLessons, getLesson } from "./lib/db.js";
 import { explainFromLesson } from "./lib/gemini.js";
 
-const lessonSelect = document.getElementById("lesson-select");
 const questionInput = document.getElementById("question");
 const askButton = document.getElementById("ask");
 const status = document.getElementById("status");
@@ -37,49 +36,20 @@ function renderAnalysis(index, payload) {
       }
     });
     row.appendChild(copy);
-
     if (payload.definitionVerbatim) {
       addText(row, "p", "result-definition", payload.definitionVerbatim);
     } else {
       addText(row, "p", "result-quote", payload.lessonQuote);
     }
   }
-
   return row;
-}
-
-async function loadLessons() {
-  const lessons = await listLessons();
-  lessonSelect.replaceChildren();
-
-  if (!lessons.length) {
-    const option = document.createElement("option");
-    option.textContent = "Add PDFs in settings.html";
-    option.disabled = true;
-    lessonSelect.appendChild(option);
-    return;
-  }
-
-  for (const lesson of lessons) {
-    const option = document.createElement("option");
-    option.value = lesson.id;
-    option.textContent = lesson.name;
-    lessonSelect.appendChild(option);
-  }
-  if (lessons.length === 1) lessonSelect.options[0].selected = true;
 }
 
 async function ask() {
   const question = questionInput.value.trim();
-  const ids = [...lessonSelect.selectedOptions].map((option) => option.value);
-
   if (!question) {
-    status.textContent = "Enter a question first.";
+    status.textContent = " ";
     questionInput.focus();
-    return;
-  }
-  if (!ids.length) {
-    status.textContent = "Select a lesson PDF.";
     return;
   }
 
@@ -88,20 +58,25 @@ async function ask() {
   status.textContent = "…";
 
   try {
-    const [keys, lessons] = await Promise.all([
+    await importBundledLessons();
+    const [keys, lessonSummaries] = await Promise.all([
       chrome.storage.local.get(["geminiApiKey1", "geminiApiKey2"]),
-      Promise.all(ids.map(getLesson))
+      listLessons()
     ]);
 
     if (!keys.geminiApiKey1 || !keys.geminiApiKey2) {
-      throw new Error("Add both API keys in the extension's settings page.");
+      throw new Error("Configure both API keys in the extension settings.");
+    }
+    if (!lessonSummaries.length) {
+      throw new Error("Add at least one PDF in the extension settings.");
     }
 
+    const lessons = await Promise.all(lessonSummaries.map((lesson) => getLesson(lesson.id)));
     const documents = lessons.filter(Boolean).map((lesson) => ({
       name: lesson.name,
       blob: lesson.blob
     }));
-    if (!documents.length) throw new Error("The selected PDFs could not be loaded.");
+    if (!documents.length) throw new Error("No saved PDF could be read.");
 
     const outcomes = await Promise.allSettled([
       explainFromLesson({ apiKey: keys.geminiApiKey1, documents, question }),
@@ -122,10 +97,9 @@ async function ask() {
         results.appendChild(row);
       }
     }
-
     status.textContent = shown === 2 ? "" : shown === 1 ? "One request failed." : "Both requests failed.";
   } catch (error) {
-    status.textContent = error.message || "Could not consult the selected lessons.";
+    status.textContent = error.message || "Could not consult the saved lessons.";
   } finally {
     askButton.disabled = false;
   }
@@ -138,5 +112,3 @@ questionInput.addEventListener("keydown", (event) => {
     ask();
   }
 });
-
-await loadLessons();
