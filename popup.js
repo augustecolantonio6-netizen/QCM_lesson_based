@@ -4,6 +4,18 @@ import { analyzeScreenFromLesson } from "./lib/gemini.js";
 const status = document.getElementById("status");
 const results = document.getElementById("results");
 
+function setThinking() {
+  status.textContent = "Thinking…";
+  status.hidden = false;
+  status.dataset.state = "thinking";
+}
+
+function showError(message) {
+  status.textContent = message;
+  status.hidden = false;
+  status.dataset.state = "error";
+}
+
 function captureVisibleTab() {
   return new Promise((resolve, reject) => {
     if (!chrome.tabs?.captureVisibleTab) {
@@ -25,7 +37,10 @@ function captureVisibleTab() {
 }
 
 function formatApiAnswers(apiNumber, answers) {
-  const groups = answers.map((item) => item.options.join("/")).filter(Boolean);
+  const groups = answers
+    .map((item) => item.options.join("/"))
+    .filter(Boolean);
+
   return apiNumber + "] " + groups.join("  ");
 }
 
@@ -33,7 +48,7 @@ function renderOutcomes(outcomes) {
   results.replaceChildren();
 
   outcomes.forEach((outcome, index) => {
-    if (outcome?.status !== "fulfilled") return;
+    if (outcome?.status !== "fulfilled" || !outcome.value.length) return;
 
     const line = document.createElement("p");
     line.className = "answer-line";
@@ -42,14 +57,8 @@ function renderOutcomes(outcomes) {
   });
 }
 
-function showError(message) {
-  status.textContent = message;
-  status.hidden = false;
-}
-
 async function runOnPopupOpen() {
-  status.textContent = "";
-  status.hidden = true;
+  setThinking();
   results.replaceChildren();
 
   try {
@@ -80,7 +89,6 @@ async function runOnPopupOpen() {
     }
 
     const outcomes = [null, null];
-    const errors = [];
 
     await Promise.all(apiKeys.map(async (apiKey, index) => {
       try {
@@ -92,17 +100,29 @@ async function runOnPopupOpen() {
         outcomes[index] = { status: "fulfilled", value };
       } catch (error) {
         outcomes[index] = { status: "rejected", reason: error };
-        errors.push((index + 1) + "] " + (error?.message || "Gemini request failed."));
       }
 
-      // Render as each API completes, but always keep API 1 above API 2.
+      // Each successful API result appears immediately; API 1 stays above API 2.
       renderOutcomes(outcomes);
     }));
 
+    const errors = outcomes
+      .map((outcome, index) => outcome?.status === "rejected"
+        ? (index + 1) + "] " + (outcome.reason?.message || "Gemini request failed.")
+        : null)
+      .filter(Boolean);
+
+    const hasAnswers = outcomes.some((outcome) =>
+      outcome?.status === "fulfilled" && outcome.value.length > 0
+    );
+
     if (errors.length) {
       showError(errors.join(" · "));
-    } else if (!outcomes.some((outcome) => outcome?.value?.length)) {
-      showError("No readable multiple-choice answers detected.");
+    } else if (!hasAnswers) {
+      showError("No readable answers detected on this screen.");
+    } else {
+      status.hidden = true;
+      status.textContent = "";
     }
   } catch (error) {
     showError(error?.message || "Screen analysis failed.");
