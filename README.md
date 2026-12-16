@@ -6,14 +6,15 @@ A compact, local-first Manifest V3 extension for Dia, intended for non-graded pr
 
 1. The popup immediately displays **Thinking…**.
 2. The extension captures the currently visible tab as a JPEG screenshot.
-3. It reads two Gemini API keys from extension-local storage and loads the lesson PDFs saved in IndexedDB.
-4. For each API key, it reuses a Gemini context cache containing the lesson PDFs and stable analysis instructions. The two API keys have separate caches because caches belong to the Google API project associated with each key.
-5. The screenshot is sent on every click; the PDFs are uploaded and cached again only when the cache expires or the lesson library changes.
-6. If explicit caching is unavailable or cache creation fails, that API request automatically falls back to the original uncached PDF request.
+3. It reads two primary Gemini API keys plus an optional third fallback key from extension-local storage, and loads the lesson PDFs saved in IndexedDB.
+4. It sends the screenshot to both primary keys independently. Each primary key reuses its own Gemini context cache containing the lesson PDFs and stable analysis instructions.
+5. The third key is called only if both primary-key requests fail. It is not used when either primary key returns successfully.
+6. The screenshot is sent on every click; the PDFs are uploaded and cached again only when the cache expires or the lesson library changes.
+7. If explicit caching is unavailable or cache creation fails, that API request automatically falls back to the original uncached PDF request.
 
 The explicit context cache lasts one hour. The cache and uploaded PDF file references are associated with the relevant API key/project. File references are reused when rebuilding an expired cache while the Gemini Files API still retains them. The extension stores only cache metadata and SHA-256 fingerprints in extension storage; it does not store a copy of the PDFs remotely itself. Google receives the lesson PDFs and screenshots as part of the Gemini requests.
 
-The popup displays the two independent answer lines only, for example \`1] A/B\` and \`2] B/C\`. Diverging results remain visible.
+The popup displays the two independent primary answer lines, for example \\`1] A/B\\` and \\`2] B/C\\`. If both primary requests fail and the fallback key is configured, its answer appears as \\`3] A/B\\`. Diverging primary results remain visible.
 
 The popup has no question textbox, no written-answer mode, no answer-field injection, and no submit capability. Screenshots are held in memory for the requests.
 
@@ -28,7 +29,7 @@ The popup has no question textbox, no written-answer mode, no answer-field injec
 
 Do not open \`settings.html\` directly from Windows File Explorer. Open it through Extension options so its address begins with \`chrome-extension://\`.
 
-Save both Gemini API keys and add the course PDFs. The settings page confirms when the keys and PDFs have been saved and verified.
+Save both primary Gemini API keys, optionally save a third key for fallback, and add the course PDFs. The fallback key is used only when both primary requests fail. The settings page confirms when the keys and PDFs have been saved and verified.
 
 ## Updating
 
