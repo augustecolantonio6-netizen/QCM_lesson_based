@@ -4,13 +4,13 @@ A compact, local-first Manifest V3 extension for Dia, intended for non-graded pr
 
 ## What happens when you click the pinned icon
 
-1. The extension captures the currently visible tab as a JPEG screenshot.
-2. It reads two Gemini API keys from extension-local storage.
-3. It loads the lesson PDFs saved in the extension's IndexedDB library.
+1. The popup immediately displays **Thinking…**.
+2. The extension captures the currently visible tab as a JPEG screenshot.
+3. It reads two Gemini API keys from extension-local storage and loads the lesson PDFs saved in IndexedDB.
 4. It sends the screenshot and PDFs independently to Gemini using each API key.
-5. The popup displays only the two independent answer lines: \`1] A/B\` and \`2] B/C\`. For several visible questions, each API's line contains the option-letter groups in screen order, separated by spaces. The two API results are kept separate so disagreements remain visible.
+5. The popup displays the two independent answer lines only, for example \`1] A/B\` and \`2] B/C\`. Diverging results remain visible.
 
-The tool is designed for non-graded training and self-correction. Gemini is instructed to use the screenshot's visible question numbering and answer-option labels, use the saved lesson PDFs as the source, and omit questions it cannot determine reliably.
+The tool is designed for non-graded training and self-correction. Gemini uses the screenshot's visible question numbering and answer-option labels, uses the saved lesson PDFs as the primary source, and omits questions it cannot determine reliably.
 
 The popup has no question textbox, no written-answer mode, no answer-field injection, and no submit capability. Screenshots are held in memory for the requests.
 
@@ -25,7 +25,7 @@ The popup has no question textbox, no written-answer mode, no answer-field injec
 
 Do not open \`settings.html\` directly from Windows File Explorer. Open it through Extension options so its address begins with \`chrome-extension://\`.
 
-Save both Gemini API keys and add the course PDFs. Wait for the settings page to confirm that the keys and PDFs have been saved and verified.
+Save both Gemini API keys and add the course PDFs. The settings page confirms when the keys and PDFs have been saved and verified.
 
 ## Updating
 
